@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Visualizador</title>
+<style>
+    @font-face {
+        font-family: 'PressStart2P';
+        src: url('PressStart2P-Regular.ttf') format('truetype');
+    }
+    body {
+        background-color: black;
+        color: white;
+        font-family: 'PressStart2P', monospace;
+        margin: 0;
+        padding: 0;
+        text-align: center;
+    }
+    #titulo { margin-top: 20px; font-size: 20px; }
+    #imagem { margin: 20px auto; max-width: 80%; height: auto; display:block; }
+    #texto { margin: 20px; white-space: pre-wrap; font-size: 14px; }
+    .aba { display: inline-block; margin: 0 10px; cursor: pointer; }
+    .ativa { color: yellow; }
+    #atualizar { margin: 10px; padding: 5px 10px; cursor: pointer; font-family: 'PressStart2P'; }
+</style>
+</head>
+<body>
+
+<h1 id="titulo">Carregando...</h1>
+<img id="imagem" src="" alt="Imagem">
+<div id="texto"></div>
+<div id="abas"></div>
+<button id="atualizar">Atualizar Arquivos</button>
+
+<script>
+// Função de censura
+function censurar(str) {
+    return str.split('').map(c => c==='*' ? ['@','#','$','%','!','&','?','+'][Math.floor(Math.random()*8)] : c).join('');
+}
+
+// Função para pegar arquivos do mesmo diretório
+async function pegarArquivos() {
+    // Lista de arquivos fixos (GitHub Pages precisa estar commitado)
+    const response = await fetch(window.location.href);
+    const html = await response.text();
+    const files = html.match(/href="([^"]+\.(txt|jpg|jpeg|png))"/gi) || [];
+    return files.map(f => f.replace(/href="|"/g,''));
+}
+
+// Função principal para carregar o jogo
+async function carregarJogo() {
+    const arquivos = await pegarArquivos();
+    const txts = arquivos.filter(f => f.endsWith('.txt'));
+    const imgs = arquivos.filter(f => f.endsWith('.jpg') || f.endsWith('.jpeg') || f.endsWith('.png'));
+
+    if(txts.length === 0) {
+        document.getElementById('titulo').textContent = "Nenhum arquivo .txt encontrado!";
+        document.getElementById('imagem').src = "";
+        document.getElementById('texto').textContent = "";
+        document.getElementById('abas').innerHTML = "";
+        return;
+    }
+
+    const arquivo = txts[0]; // pega o primeiro txt
+    const conteudo = await fetch(arquivo).then(r=>r.text());
+    const paragrafos = conteudo.split(/\n\n/).map(p=>p.trim()).filter(p=>p);
+
+    const tituloEl = document.getElementById('titulo');
+    const imgEl = document.getElementById('imagem');
+    const textoEl = document.getElementById('texto');
+    const abasEl = document.getElementById('abas');
+
+    tituloEl.textContent = paragrafos[0];
+    imgEl.src = imgs[0] || '';
+
+    const abas = paragrafos.slice(1);
+    let abaAtual = 0;
+
+    function mostrarAba(i) {
+        abaAtual = i;
+        textoEl.textContent = censurar(abas[i]);
+        [...abasEl.children].forEach((b,idx)=>b.classList.toggle('ativa', idx===i));
+    }
+
+    // Limpa abas antigas
+    abasEl.innerHTML = '';
+
+    // Cria as abas
+    abas.forEach((_,i)=>{
+        const btn = document.createElement('span');
+        btn.className = 'aba';
+        btn.textContent = 'Aba ' + (i+1);
+        btn.onclick = ()=>mostrarAba(i);
+        abasEl.appendChild(btn);
+    });
+
+    if(abas.length>0) mostrarAba(0);
+
+    // Atualiza censura animada a cada 150ms
+    if(window.intervalId) clearInterval(window.intervalId);
+    window.intervalId = setInterval(()=>{
+        if(abas.length>0) mostrarAba(abaAtual);
+    },150);
+}
+
+// Botão de atualizar
+document.getElementById('atualizar').onclick = carregarJogo;
+
+// Carrega na inicialização
+carregarJogo();
+</script>
+</body>
+</html>
